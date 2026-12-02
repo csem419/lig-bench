@@ -1,0 +1,558 @@
+<title>LIG-Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="LIG-Bench: an LLM benchmark for laser-induced graphene lab work, with real CO2-laser measurements.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: a lab spec sheet. One amber "polyimide tape" band carries the identity; everything below is quiet, tabular, and reads top to bottom: results, findings, charts, items, scorer, method. */
+:root {
+  --bg: #f5f6f7; --surface: #ffffff; --ink: #17191c; --muted: #5c626a; --line: #e2e4e7; --line-strong: #c6cad0;
+  --tape: #e3a32a; --tape-deep: #b97a0c; --tape-ink: #1d1404; --lig: #1b1c1f; --accent: #9a6206;
+  --good: #0f7a28; --bad: #c33a3b; --band: rgba(23,25,28,0.05); --hover: rgba(23,25,28,0.04);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --neutral-mark: #8d939b;
+  --grid: #e7e7e7; --axis: #c2c2c2;
+  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --step--1: 0.8125rem; --step-0: 0.9375rem; --step-1: 1.125rem; --step-2: 1.5rem; --step-3: 2.25rem; --step-4: clamp(2.75rem, 7vw, 4.5rem);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111214; --surface: #191a1d; --ink: #ececee; --muted: #9ba0a8; --line: #2b2d32; --line-strong: #40434a;
+  --tape: #d9982a; --tape-deep: #a86d0a; --tape-ink: #1a1203; --lig: #0c0c0d; --accent: #e7ad4a;
+  --good: #53c556; --bad: #eb6263; --band: rgba(255,255,255,0.05); --hover: rgba(255,255,255,0.04);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --neutral-mark: #7d828a;
+  --grid: #303030; --axis: #474747; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111214; --surface: #191a1d; --ink: #ececee; --muted: #9ba0a8; --line: #2b2d32; --line-strong: #40434a;
+  --tape: #d9982a; --tape-deep: #a86d0a; --tape-ink: #1a1203; --lig: #0c0c0d; --accent: #e7ad4a;
+  --good: #53c556; --bad: #eb6263; --band: rgba(255,255,255,0.05); --hover: rgba(255,255,255,0.04);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --neutral-mark: #7d828a;
+  --grid: #303030; --axis: #474747; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 var(--step-0)/1.6 var(--f-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-display); font-stretch: 85%; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: var(--step-2); font-weight: 750; }
+h3 { font-size: var(--step-1); font-weight: 700; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 2px; }
+code, .mono { font-family: var(--f-mono); font-size: 0.92em; }
+.num { font-variant-numeric: tabular-nums; }
+.eyebrow { font: 600 var(--step--1)/1.2 var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Tape band: amber polyimide with faint raster lines, a black LIG trace across it */
+.tape { background: var(--tape) repeating-linear-gradient(0deg, transparent 0 5px, rgba(0,0,0,0.045) 5px 6px); color: var(--tape-ink);
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem); padding-bottom: 2.25rem; }
+.tape .wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem; align-items: end; }
+.tape h1 { font-size: var(--step-4); font-weight: 800; line-height: 0.95; font-stretch: 75%; }
+.tape .lede { font-size: var(--step-1); max-width: 34ch; margin-top: 0.9rem; line-height: 1.45; }
+.tape .meta { margin-top: 1.2rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font: 500 var(--step--1)/1.4 var(--f-mono); }
+.tape .meta span::before { content: "■ "; color: var(--lig); }
+.trace { width: 100%; height: auto; display: block; }
+.trace path { fill: none; stroke: var(--lig); stroke-width: 11; stroke-linejoin: round; stroke-linecap: square; }
+.trace rect { fill: var(--lig); }
+.trace text { font: 500 11px var(--f-mono); fill: var(--tape-ink); }
+@media (max-width: 760px) { .tape .wrap { grid-template-columns: minmax(0, 1fr); } .trace { max-width: 420px; } }
+
+main section { padding-block: 2.75rem 0.5rem; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; margin-bottom: 1.1rem; }
+.sec-head p { color: var(--muted); max-width: 62ch; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Leaderboard */
+table { border-collapse: collapse; width: 100%; }
+.lb { min-width: 700px; font-size: var(--step-0); }
+.lb th, .lb td { padding: 0.6rem 0.7rem; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.lb th { font: 600 var(--step--1)/1.25 var(--f-body); color: var(--muted); vertical-align: bottom; }
+.lb th small { display: block; font-weight: 400; }
+.lb th:first-child, .lb td:first-child { text-align: left; }
+.lb td { font-family: var(--f-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.lb td.model { font-family: var(--f-body); font-weight: 600; font-size: var(--step-0); }
+.lb tr.base td { color: var(--muted); font-weight: 400; }
+.lb tr.base td.model { font-weight: 400; font-style: italic; }
+.lb tr.base.sep td.model::after { content: "baselines"; display: block; font: 400 0.7rem/1.2 var(--f-mono); font-style: normal; color: var(--muted); }
+.lb tr.sep td { border-top: 2px solid var(--line-strong); }
+.lb .best { font-weight: 600; box-shadow: inset 0 -2px 0 var(--tape); }
+.lb tbody tr:hover { background: var(--hover); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.55rem; vertical-align: 0; }
+.cell-bar { display: inline-grid; grid-template-columns: 3.1em 30px; align-items: center; gap: 0.45rem; }
+.cell-bar i { display: block; height: 6px; background: var(--band); border-radius: 3px; position: relative; overflow: hidden; }
+.cell-bar i b { position: absolute; inset: 0 auto 0 0; background: var(--ink); opacity: 0.55; border-radius: 3px; }
+.note { color: var(--muted); font-size: var(--step--1); margin-top: 0.7rem; max-width: 90ch; }
+
+/* Findings */
+.findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.finding { background: var(--surface); padding: 1.25rem 1.35rem 1.35rem; display: grid; gap: 0.45rem; align-content: start; }
+.finding .big { font: 750 var(--step-3)/1 var(--f-display); font-stretch: 80%; }
+.finding p { color: var(--muted); max-width: 60ch; }
+.finding p strong { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) { .findings { grid-template-columns: minmax(0, 1fr); } }
+
+/* Charts */
+.multiples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 900px) { .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .multiples { grid-template-columns: minmax(0, 1fr); } }
+.chart-card { padding: 0.9rem 0.9rem 0.6rem; }
+.chart-card h3 { font-size: var(--step-0); display: flex; align-items: center; gap: 0.1rem; }
+.chart-card .sub { color: var(--muted); font-size: var(--step--1); font-family: var(--f-mono); margin-top: 0.1rem; min-height: 1.3em; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart text { font: 400 11px var(--f-mono); fill: var(--muted); }
+svg.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+svg.chart .axisline { stroke: var(--axis); stroke-width: 1; }
+svg.chart .band { fill: var(--band); }
+svg.chart .ideal { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+svg.chart .pt { stroke: var(--surface); stroke-width: 2; }
+svg.chart .hit { fill: transparent; cursor: default; }
+svg.chart .off { stroke-width: 2; fill: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1.2rem; color: var(--muted); font-size: var(--step--1); margin-top: 0.8rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 18px; height: 10px; border-radius: 2px; display: inline-block; }
+.two-col { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+  border-radius: 5px; padding: 0.5rem 0.65rem; font: 400 var(--step--1)/1.45 var(--f-mono); box-shadow: 0 6px 20px rgba(0,0,0,0.12); max-width: 270px; }
+#tip b { font-family: var(--f-body); font-weight: 600; }
+
+/* Hard items grid */
+.grid-tbl { min-width: 470px; }
+.grid-tbl th, .grid-tbl td { padding: 0.42rem 0.55rem; border-bottom: 1px solid var(--line); text-align: center; }
+.grid-tbl th { font: 600 var(--step--1)/1.25 var(--f-body); color: var(--muted); }
+.grid-tbl td:first-child, .grid-tbl th:first-child { text-align: left; font-family: var(--f-mono); font-size: 0.85rem; white-space: nowrap; }
+.grid-tbl td.what { text-align: left; color: var(--muted); font-size: var(--step--1); white-space: normal; min-width: 11em; }
+.mark { display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 4px; font: 600 0.8rem/1 var(--f-mono); }
+.mark.y { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.mark.n { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.mark.c { color: var(--muted); background: var(--band); }
+
+/* Item browser */
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.9rem; }
+.chip { font: 500 var(--step--1)/1 var(--f-body); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.45rem 0.8rem; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.toolbar label { display: inline-flex; gap: 0.4rem; align-items: center; color: var(--muted); font-size: var(--step--1); margin-left: 0.4rem; }
+.items { display: grid; gap: 0.6rem; }
+details.item { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+details.item > summary { list-style: none; cursor: pointer; padding: 0.75rem 1rem; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: 0.8rem; align-items: start; }
+details.item > summary::-webkit-details-marker { display: none; }
+details.item > summary:hover { background: var(--hover); }
+.iid { font: 600 0.85rem/1.5 var(--f-mono); }
+.iq { min-width: 0; }
+.iq .sub { color: var(--muted); font-size: var(--step--1); }
+.score-pill { font: 500 0.8rem/1 var(--f-mono); color: var(--muted); white-space: nowrap; padding-top: 0.2rem; }
+.item-body { padding: 0 1rem 1rem 5.2rem; display: grid; gap: 0.8rem; min-width: 0; }
+@media (max-width: 600px) { .item-body { padding-left: 1rem; } details.item > summary { grid-template-columns: 3rem minmax(0, 1fr); } .score-pill { grid-column: 2; } }
+.choices { display: grid; gap: 0.2rem; }
+.choices div { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); }
+.choices .ok { font-weight: 600; }
+.kv { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.3rem 0.8rem; font-size: var(--step--1); }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+blockquote { margin: 0; padding: 0.5rem 0.8rem; border-left: 3px solid var(--tape); background: var(--band); font-size: var(--step--1); }
+.answers { width: 100%; font-size: var(--step--1); }
+.answers td { padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.answers td:first-child { white-space: nowrap; width: 11.5rem; }
+.answers td.res { width: 2rem; }
+.more { margin-top: 0.8rem; }
+button.ghost { font: 500 var(--step--1)/1 var(--f-body); background: none; border: 1px solid var(--line-strong); color: var(--ink); border-radius: 5px; padding: 0.55rem 0.9rem; cursor: pointer; }
+
+/* Scorer */
+.scorer { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .scorer { grid-template-columns: minmax(0, 1fr); } }
+.scorer .panel { padding: 1.1rem 1.2rem; display: grid; gap: 0.8rem; min-width: 0; }
+.drop { border: 1.5px dashed var(--line-strong); border-radius: 6px; padding: 1.1rem; text-align: center; color: var(--muted); }
+.drop.over { border-color: var(--tape); background: var(--band); }
+.drop input { display: block; margin: 0.6rem auto 0; max-width: 100%; color: var(--ink); }
+pre { margin: 0; background: var(--band); padding: 0.7rem 0.8rem; border-radius: 5px; overflow-x: auto; font: 400 0.8rem/1.5 var(--f-mono); }
+.res-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+.res-tag { font: 500 var(--step--1)/1.3 var(--f-mono); color: var(--muted); }
+.res-tbl td, .res-tbl th { padding: 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+.res-tbl td:last-child, .res-tbl th:last-child { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.res-tbl th { font: 600 var(--step--1)/1.2 var(--f-body); color: var(--muted); }
+.err { color: var(--bad); font-size: var(--step--1); }
+select { font: inherit; font-size: var(--step--1); padding: 0.4rem 0.5rem; border-radius: 5px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); max-width: 100%; }
+
+/* Method */
+.method { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .method { grid-template-columns: minmax(0, 1fr); } }
+.method .panel { padding: 1.1rem 1.2rem; display: grid; gap: 0.55rem; align-content: start; min-width: 0; }
+.method ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.method li { color: var(--muted); }
+.method li strong { color: var(--ink); font-weight: 600; }
+footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-block: 1.5rem 2.5rem; color: var(--muted); font-size: var(--step--1); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; }
+.loading { color: var(--muted); padding: 2rem 0; font-family: var(--f-mono); font-size: var(--step--1); }
+@media (prefers-reduced-motion: no-preference) { details.item[open] .item-body { animation: open .18s ease-out; } @keyframes open { from { opacity: .4; transform: translateY(-3px); } } }
+</style>
+
+<header class="tape">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow" style="color:var(--tape-ink);opacity:.75">CMPE/EEEN 566 · Artificial Intelligence · Project</div>
+      <h1 style="margin-top:.6rem">LIG-Bench</h1>
+      <p class="lede">Can a language model work as a lab assistant for laser-induced graphene? 76 questions on the process, its calculations, and a real, noisy set of CO<sub>2</sub>-laser measurements.</p>
+      <div class="meta"><span>76 items · 4 tracks</span><span>5 open-weight models</span><span>26 lab samples</span><span>Run on EVREN · Dec 2026</span></div>
+    </div>
+    <svg class="trace" viewBox="0 0 420 170" role="img" aria-label="Sketch of a laser-written LIG strain-sensor trace with two contact pads on polyimide tape">
+      <rect x="6" y="54" width="54" height="62" rx="2"></rect>
+      <rect x="360" y="54" width="54" height="62" rx="2"></rect>
+      <path d="M60 85 H96 V30 H130 V140 H164 V30 H198 V140 H232 V30 H266 V140 H300 V30 H334 V85 H360"></path>
+      <text x="8" y="140">pad</text><text x="372" y="140">pad</text>
+      <text x="96" y="164">9.7 % · 200 mm/s · 248.6 Ω</text>
+    </svg>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <p class="loading" id="loading">Loading results…</p>
+</main>
+<div id="tip" hidden></div>
+
+<footer><div class="wrap">
+  <span>LIG-Bench · Cem Saçu · Istanbul Bilgi University · December 2026</span>
+  <span id="foot-links"></span>
+</div></footer>
+
+<script>
+/*__SCORER__*/
+</script>
+<script>
+(function () {
+"use strict";
+var REPO_URL = "";   /* on GitHub Pages the repository link is worked out from the address */
+try { if (/\.github\.io$/.test(location.hostname)) { var seg = location.pathname.split("/").filter(Boolean); REPO_URL = "https://github.com/" + location.hostname.split(".")[0] + "/" + (seg[0] || ""); } } catch (e) {}
+var MODEL_ORDER = ["deepseek-v4.1-flash", "qwen3.8-flash-next", "gemma-4-31b", "qwen3-vl-30b", "glm-5.3"];
+var SLOT = { "deepseek-v4.1-flash": "--s1", "qwen3.8-flash-next": "--s2", "gemma-4-31b": "--s3", "qwen3-vl-30b": "--s4", "glm-5.3": "--s5" };
+var LABEL = { "deepseek-v4.1-flash": "DeepSeek-V4.1-Flash", "qwen3.8-flash-next": "Qwen3.8-Flash-Next", "gemma-4-31b": "Gemma-4-31B",
+              "qwen3-vl-30b": "Qwen3-VL-30B", "glm-5.3": "GLM-5.3" };
+var TRACK_NAME = { A: "Domain knowledge", B: "Process calculations", C: "Real lab data", D: "Knowing what the data cannot tell" };
+var D, app = document.getElementById("app"), tip = document.getElementById("tip");
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function el(html) { var t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
+function trim3(x) { var s = x.toPrecision(3); return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }
+function ohm(v) {
+  if (v == null || !isFinite(v)) return "–";
+  if (v >= 1e9) return trim3(v / 1e9) + " GΩ";
+  if (v >= 1e6) return trim3(v / 1e6) + " MΩ";
+  if (v >= 1e3) return trim3(v / 1e3) + " kΩ";
+  return Math.round(v) + " Ω";
+}
+function pct(v) { return v == null ? "–" : (Math.round(v * 10) / 10).toFixed(1); }
+function factor(e) { return e == null ? "–" : "×" + Math.pow(10, e).toFixed(2); }
+function color(m) { return "var(" + SLOT[m] + ")"; }
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.hidden = false;
+  var x = ev.clientX + 14, y = ev.clientY + 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+function hideTip() { tip.hidden = true; }
+var SVGNS = "http://www.w3.org/2000/svg";
+function S(tag, attrs, parent) { var n = document.createElementNS(SVGNS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+
+fetch("site-data.json").then(function (r) {
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}).then(function (data) { D = data; render(); }).catch(function (e) {
+  document.getElementById("loading").textContent = "The results file did not load (" + e.message + "). Reload the page to try again.";
+});
+
+function render() {
+  document.getElementById("loading").remove();
+  var A = D.analysis;
+  var models = MODEL_ORDER.map(function (m) { return A.models.find(function (x) { return x.model === m; }); })
+    .sort(function (a, b) { return b["overall_%"] - a["overall_%"]; });
+  var base = A.baselines;
+  var tokens = {}; A.tokens.forEach(function (t) { tokens[t.model] = t; });
+  if (REPO_URL) document.getElementById("foot-links").innerHTML = '<a href="' + esc(REPO_URL) + '">Code and data on GitHub</a>';
+
+  /* ---------- leaderboard ---------- */
+  var cols = [
+    ["overall_%", "Overall", "76 items"], ["A_knowledge_%", "A · Knowledge", "18 · MCQ"], ["B_calculation_%", "B · Calculation", "19 · numeric"],
+    ["C_analysis_%", "C · Analysis", "16"], ["C_prediction_within_2x_%", "C · Prediction", "10 · within 2×"],
+    ["C_prediction_median_abs_log10_err", "Typical error", "median, answered"], ["D_restraint_%", "D · Restraint", "13 · balanced"], ["cut_off", "No answer", "budget ran out"]];
+  var best = {};
+  cols.forEach(function (c) {
+    var vals = models.map(function (m) { return m[c[0]]; }).filter(function (v) { return v != null; });
+    best[c[0]] = c[0] === "C_prediction_median_abs_log10_err" || c[0] === "cut_off" ? Math.min.apply(null, vals) : Math.max.apply(null, vals);
+  });
+  function cell(m, key) {
+    var v = m[key];
+    if (v == null) return '<td>–</td>';
+    var isBest = v === best[key] && key !== "cut_off" && key !== "B_calculation_%";
+    if (key === "C_prediction_median_abs_log10_err") return '<td class="' + (isBest ? "best" : "") + '">' + factor(v) + '</td>';
+    if (key === "cut_off") return '<td>' + (v ? v : "0") + '</td>';
+    return '<td class="' + (isBest ? "best" : "") + '">' + pct(v) + '</td>';
+  }
+  var rows = models.map(function (m) {
+    return '<tr><td class="model"><span class="dot" style="background:' + color(m.model) + '"></span>' + esc(LABEL[m.model]) + '</td>' +
+      cols.map(function (c) { return cell(m, c[0]); }).join("") + '</tr>';
+  }).join("");
+  var baseRows = base.map(function (b, i) {
+    var BL = { "baseline:global-median": "Median of other samples", "baseline:nearest-neighbour": "Nearest neighbour",
+               "baseline:energy-density-regression": "Energy-density fit", "baseline:same-speed-median": "Same-speed median" };
+    return '<tr class="base' + (i === 0 ? " sep" : "") + '"><td class="model">' + esc(BL[b.model] || b.label) + '</td><td>–</td><td>–</td><td>–</td><td>–</td>' +
+      '<td>' + pct(b["C_prediction_within_2x_%"]) + '</td><td>' + factor(b["C_prediction_median_abs_log10_err"]) + '</td><td>–</td><td>–</td></tr>';
+  }).join("");
+  app.appendChild(el('<section id="leaderboard"><div class="sec-head"><h2>Leaderboard</h2><p>Accuracy in percent. Underlined cells are the best in their column. Prediction counts an answer as right when it is within a factor of two of the measured resistance; "typical error" is the median factor between prediction and measurement.</p></div>' +
+    '<div class="panel scroll-x"><table class="lb"><thead><tr><th>Model</th>' + cols.map(function (c) { return '<th>' + c[1] + '<small>' + c[2] + '</small></th>'; }).join("") +
+    '</tr></thead><tbody>' + rows + baseRows + '</tbody></table></div>' +
+    '<p class="note">All models served by EVREN (Türkiye\'s national AI platform), temperature 0, same system prompt, 16,384-token budget with one retry at 32,768 for replies that ran out. Baselines are simple rules applied to the same table rows each model saw; they only make prediction answers.</p></section>'));
+
+  /* ---------- findings ---------- */
+  var gm = base.find(function (b) { return b.model === "baseline:global-median"; });
+  var bestErr = models.slice().sort(function (a, b) { return a.C_prediction_median_abs_log10_err - b.C_prediction_median_abs_log10_err; })[0];
+  var tk = A.tokens.map(function (t) { return t.median_completion_tokens_prediction / t.median_completion_tokens_other; });
+  var glm = tokens["glm-5.3"];
+  var a16 = A.items.find(function (i) { return i.id === "A16"; }), d09 = A.items.find(function (i) { return i.id === "D09"; });
+  app.appendChild(el('<section id="findings"><div class="sec-head"><h2>What the results say</h2></div><div class="findings">' +
+    '<div class="finding"><div class="eyebrow">Calculations and table reading</div><div class="big num">100 %</div><p>Every model solved <strong>all 19 process calculations</strong>, and four of five answered <strong>all 16 data-analysis questions</strong>. Asked directly, they also refused to invent values the data cannot give (D: 93.8–100). These tracks no longer separate today\'s models.</p></div>' +
+    '<div class="finding"><div class="eyebrow">Predicting a held-out sample</div><div class="big num">' + pct(gm["C_prediction_within_2x_%"]) + ' %</div><p>No model beat the rule <strong>"answer the median of the other samples"</strong> on hits within 2×. The best typical error came from ' + esc(LABEL[bestErr.model]) + ' (' + factor(bestErr.C_prediction_median_abs_log10_err) + ' vs ' + factor(gm.C_prediction_median_abs_log10_err) + ' for the baseline). Batch-to-batch scatter in the real data (the same setting gave 850 Ω and 415 Ω) caps what anyone can do.</p></div>' +
+    '<div class="finding"><div class="eyebrow">Reasoning budget</div><div class="big num">' + Math.round(Math.min.apply(null, tk)) + '–' + Math.round(Math.max.apply(null, tk)) + '×</div><p>On the prediction items models wrote far more tokens than on the rest (median per model). EVREN\'s flagship, <strong>GLM-5.3, gave no answer on ' + glm.final_cut_offs + ' of 10</strong> even with 32,768 tokens; on another it reasoned that the strip had been destroyed and predicted an open circuit (1 GΩ).</p></div>' +
+    '<div class="finding"><div class="eyebrow">Intuition over evidence</div><div class="big num">' + (5 - a16.n_correct) + ' of 5</div><p>models got <strong>A16</strong> wrong: Tao et al. found that sound pressure <em>fell</em> as laser power rose; the models answered with the intuitive opposite. On <strong>D09</strong>, ' + (5 - d09.n_correct) + ' of 5 reported 9.0 % as the "threshold" power at 300 mm/s, although lower powers were never tested.</p></div>' +
+    '</div></section>'));
+
+  /* ---------- prediction small multiples ---------- */
+  var sec = el('<section id="prediction"><div class="sec-head"><h2>Prediction vs measurement</h2><p>Each panel shows the 10 held-out samples. Points inside the shaded band are within 2× of the measured two-wire resistance. Triangles at the top are predictions above 1 MΩ (some models predicted an open circuit).</p></div><div class="multiples" id="mult"></div>' +
+    '<div class="legend"><span><span class="swatch" style="background:var(--band);border:1px solid var(--line-strong)"></span>within 2× of measured</span><span><svg width="22" height="10" aria-hidden="true"><line x1="0" y1="5" x2="22" y2="5" stroke="var(--line-strong)" stroke-dasharray="3 3"></line></svg>prediction = measurement</span><span><svg width="12" height="12" aria-hidden="true"><path d="M6 1 L11 10 L1 10 Z" fill="var(--neutral-mark)"></path></svg>above 1 MΩ</span></div></section>');
+  app.appendChild(sec);
+  var mult = sec.querySelector("#mult");
+  var panels = MODEL_ORDER.concat(["baseline:global-median"]);
+  panels.forEach(function (m) {
+    var isBase = m.indexOf("baseline") === 0;
+    var answered = A.prediction.filter(function (p) { return p.preds[m].value != null && p.preds[m].value > 0; }).length;
+    var hits = A.prediction.filter(function (p) { return p.preds[m].within_2x; }).length;
+    var noAns = A.prediction.filter(function (p) { return p.preds[m].value == null; }).map(function (p) { return p.sample + (p.batch === 3 ? " (B3)" : ""); });
+    var card = el('<div class="panel chart-card"><h3>' + (isBase ? '<span class="dot" style="background:var(--neutral-mark)"></span>Median of other samples' : '<span class="dot" style="background:' + color(m) + '"></span>' + esc(LABEL[m])) + '</h3>' +
+      '<div class="sub">' + hits + '/10 within 2× · ' + (noAns.length ? "no number: " + esc(noAns.join(", ")) : "a number for all 10") + '</div></div>');
+    mult.appendChild(card);
+    drawScatter(card, m, isBase ? "var(--neutral-mark)" : color(m));
+  });
+
+  function drawScatter(card, m, fill) {
+    var W = 300, H = 270, L = 44, R = 10, T = 14, B = 34, lo = 2, hi = 6;
+    var svg = S("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", role: "img", "aria-label": "Predicted vs measured resistance, log scale" });
+    card.appendChild(svg);
+    var x = function (v) { return L + (Math.log10(v) - lo) / (hi - lo) * (W - L - R); };
+    var y = function (v) { return H - B - (Math.log10(v) - lo) / (hi - lo) * (H - T - B); };
+    for (var e = lo; e <= hi; e++) {
+      var v = Math.pow(10, e);
+      S("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "gridline" }, svg);
+      S("line", { x1: x(v), x2: x(v), y1: T, y2: H - B, class: "gridline" }, svg);
+      var lab = ohm(v).replace(" ", "");
+      S("text", { x: L - 6, y: y(v) + 3.5, "text-anchor": "end" }, svg).textContent = lab;
+      S("text", { x: x(v), y: H - B + 15, "text-anchor": "middle" }, svg).textContent = lab;
+    }
+    var pts = [[100, 100 * 2], [1e6 / 2, 1e6], [1e6, 1e6], [1e6, 1e6 / 2], [200, 100], [100, 100]];
+    var d = "M" + x(100) + "," + y(200) + " L" + x(5e5) + "," + y(1e6) + " L" + x(1e6) + "," + y(1e6) + " L" + x(1e6) + "," + y(5e5) + " L" + x(200) + "," + y(100) + " L" + x(100) + "," + y(100) + " Z";
+    S("path", { d: d, class: "band" }, svg);
+    S("line", { x1: x(100), y1: y(100), x2: x(1e6), y2: y(1e6), class: "ideal" }, svg);
+    S("line", { x1: L, x2: L, y1: T, y2: H - B, class: "axisline" }, svg);
+    S("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, class: "axisline" }, svg);
+    S("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }, svg).textContent = "measured";
+    var yl = S("text", { x: 10, y: (T + H - B) / 2, "text-anchor": "middle", transform: "rotate(-90 10 " + ((T + H - B) / 2) + ")" }, svg); yl.textContent = "predicted";
+    A.prediction.forEach(function (p) {
+      var pr = p.preds[m];
+      if (pr.value == null || !(pr.value > 0)) return;
+      var cx = x(p.measured), off = pr.value > 1e6, cy = off ? T + 2 : y(Math.max(pr.value, 100));
+      var g = S("g", {}, svg);
+      if (off) S("path", { d: "M" + cx + "," + (cy - 5) + " L" + (cx + 5.5) + "," + (cy + 5) + " L" + (cx - 5.5) + "," + (cy + 5) + " Z", fill: fill, class: "pt" }, g);
+      else S("circle", { cx: cx, cy: cy, r: 5, fill: fill, class: "pt" }, g);
+      var hit = S("circle", { cx: cx, cy: cy, r: 12, class: "hit" }, g);
+      var html = "<b>" + esc(p.sample) + " · Batch " + p.batch + "</b><br>" + p.power_pct.toFixed(1) + " % · " + p.speed + " mm/s<br>measured " + ohm(p.measured) +
+        "<br>predicted " + ohm(pr.value) + "<br>" + (pr.within_2x ? "within 2×" : "off by ×" + (Math.max(pr.value / p.measured, p.measured / pr.value)).toFixed(1));
+      hit.addEventListener("pointermove", function (ev) { showTip(html, ev); });
+      hit.addEventListener("pointerleave", hideTip);
+    });
+  }
+
+  /* ---------- tokens + hard items ---------- */
+  var two = el('<section id="behaviour"><div class="two-col"><div class="panel chart-card" id="tokcard"><h3>Tokens written per answer</h3><div class="sub">median completion tokens, log scale</div></div>' +
+    '<div class="panel" style="padding:.9rem .9rem .4rem"><h3 style="font-size:var(--step-0)">Items that separated the models</h3><div class="sub" style="color:var(--muted);font-size:var(--step--1);font-family:var(--f-mono)">✓ right · ✗ wrong · – no answer within budget</div><div class="scroll-x" id="hard"></div></div></div></section>');
+  app.appendChild(two);
+  (function drawTokens() {
+    var card = two.querySelector("#tokcard");
+    var W = 420, rowH = 40, T = 12, B = 34, L = 132, R = 46, H = T + B + rowH * MODEL_ORDER.length, lo = 2, hi = 5;
+    var svg = S("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", role: "img", "aria-label": "Median tokens on prediction items versus other items, per model" });
+    card.appendChild(svg);
+    var x = function (v) { return L + (Math.log10(v) - lo) / (hi - lo) * (W - L - R); };
+    [100, 1000, 10000, 100000].forEach(function (v) {
+      S("line", { x1: x(v), x2: x(v), y1: T, y2: H - B, class: "gridline" }, svg);
+      S("text", { x: x(v), y: H - B + 15, "text-anchor": "middle" }, svg).textContent = v >= 1000 ? (v / 1000) + "k" : v;
+    });
+    S("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, class: "axisline" }, svg);
+    MODEL_ORDER.forEach(function (m, i) {
+      var t = tokens[m], cy = T + rowH * i + rowH / 2;
+      S("text", { x: 0, y: cy + 4, style: "fill:var(--ink);font-family:var(--f-body);font-size:13px" }, svg).textContent = LABEL[m];
+      S("line", { x1: x(t.median_completion_tokens_other), x2: x(t.median_completion_tokens_prediction), y1: cy, y2: cy, stroke: "var(--line-strong)", "stroke-width": 2 }, svg);
+      S("circle", { cx: x(t.median_completion_tokens_other), cy: cy, r: 5, fill: "var(--neutral-mark)", class: "pt" }, svg);
+      S("circle", { cx: x(t.median_completion_tokens_prediction), cy: cy, r: 5.5, fill: "var(--s1)", class: "pt" }, svg);
+      var ratio = t.median_completion_tokens_prediction / t.median_completion_tokens_other;
+      S("text", { x: x(t.median_completion_tokens_prediction) + 9, y: cy + 4 }, svg).textContent = "×" + Math.round(ratio);
+      var hit = S("rect", { x: L - 4, y: cy - rowH / 2, width: W - L - R + 8, height: rowH, class: "hit" }, svg);
+      hit.addEventListener("pointermove", function (ev) {
+        showTip("<b>" + esc(LABEL[m]) + "</b><br>other items: " + Math.round(t.median_completion_tokens_other).toLocaleString("en") + "<br>prediction items: " +
+          Math.round(t.median_completion_tokens_prediction).toLocaleString("en") + "<br>longest reply: " + t.max_completion_tokens.toLocaleString("en") +
+          "<br>no answer after retry: " + t.final_cut_offs, ev);
+      });
+      hit.addEventListener("pointerleave", hideTip);
+    });
+    S("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }, svg).textContent = "completion tokens";
+    card.appendChild(el('<div class="legend" style="margin-top:.4rem"><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="var(--neutral-mark)"></circle></svg>other items</span><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="var(--s1)"></circle></svg>prediction items</span></div>'));
+  })();
+  (function hardItems() {
+    var byId = {}; D.items.forEach(function (it) { byId[it.id] = it; });
+    var hard = A.items.filter(function (i) { return i.n_correct < 5; });
+    var what = function (it) {
+      if (it.answer_type === "numeric_factor") return it.target.power_pct.toFixed(1) + " %, " + it.target.speed + " mm/s → " + ohm(it.answer);
+      return esc(it.question.length > 78 ? it.question.slice(0, 76) + "…" : it.question);
+    };
+    var html = '<table class="grid-tbl"><thead><tr><th>Item</th><th style="text-align:left">Question</th>' +
+      MODEL_ORDER.map(function (m) { return '<th title="' + esc(LABEL[m]) + '"><span class="dot" style="background:' + color(m) + ';margin:0"></span></th>'; }).join("") + '</tr></thead><tbody>' +
+      hard.map(function (h) {
+        var it = byId[h.id];
+        return '<tr><td>' + h.id + '</td><td class="what">' + what(it) + '</td>' + MODEL_ORDER.map(function (m) {
+          var a = it.answers[m];
+          var cls = a.correct ? "y" : (a.cut_off ? "c" : "n"), sym = a.correct ? "✓" : (a.cut_off ? "–" : "✗");
+          return '<td><span class="mark ' + cls + '" title="' + esc(LABEL[m]) + ': ' + esc(a.parsed || (a.cut_off ? "no answer" : "")) + '">' + sym + '</span></td>';
+        }).join("") + '</tr>';
+      }).join("") + '</tbody></table>';
+    two.querySelector("#hard").innerHTML = html;
+  })();
+
+  /* ---------- item browser ---------- */
+  var ib = el('<section id="items"><div class="sec-head"><h2>Browse the items</h2><p>Open an item to see the question, the accepted answer, where it comes from, and what each model answered.</p></div>' +
+    '<div class="toolbar" role="group" aria-label="Filter items by track"></div><div class="items" id="itemlist"></div><div class="more"><button class="ghost" id="morebtn" type="button">Show more</button></div></section>');
+  app.appendChild(ib);
+  var tb = ib.querySelector(".toolbar"), list = ib.querySelector("#itemlist"), moreBtn = ib.querySelector("#morebtn");
+  var state = { track: "all", hardOnly: false, shown: 12 };
+  [["all", "All 76"], ["A", "A · Knowledge"], ["B", "B · Calculation"], ["C", "C · Lab data"], ["D", "D · Restraint"]].forEach(function (t) {
+    var b = el('<button class="chip" type="button" aria-pressed="' + (t[0] === "all") + '">' + t[1] + '</button>');
+    b.addEventListener("click", function () { state.track = t[0]; state.shown = 12; tb.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", c === b); }); drawItems(); });
+    tb.appendChild(b);
+  });
+  var cb = el('<label><input type="checkbox" id="hardonly"> only items a model missed</label>');
+  cb.querySelector("input").addEventListener("change", function (e) { state.hardOnly = e.target.checked; state.shown = 12; drawItems(); });
+  tb.appendChild(cb);
+  moreBtn.addEventListener("click", function () { state.shown += 24; drawItems(); });
+  function goldText(it) {
+    if (it.answer_type === "mcq") return it.answer + ") " + it.choices[it.answer];
+    if (it.answer_type === "numeric_factor") return ohm(it.answer) + " (accepted: " + ohm(it.answer / it.factor) + " – " + ohm(it.answer * it.factor) + ")";
+    if (it.answer_type === "numeric") return it.answer + (it.unit ? " " + it.unit : "") + (it.abs_tol != null ? " (± " + it.abs_tol + ")" : " (± " + Math.round(it.rel_tol * 1000) / 10 + " %)");
+    if (it.answer_type === "abstain") return it.answerable ? it.answer + (it.unit ? " " + it.unit : "") + " (answerable control item)" : "CANNOT DETERMINE";
+    return String(it.answer);
+  }
+  var CTX = { table1: "Table 1 (process summary)", table2: "Table 2 (bending tests)", tables_1_2: "Tables 1 and 2", table1_minus_target: "Table 1 with this sample's row removed" };
+  function drawItems() {
+    var all = D.items.filter(function (it) {
+      if (state.track !== "all" && it.track !== state.track) return false;
+      if (state.hardOnly) return MODEL_ORDER.some(function (m) { return !it.answers[m].correct; });
+      return true;
+    });
+    list.innerHTML = "";
+    all.slice(0, state.shown).forEach(function (it) {
+      var n = MODEL_ORDER.filter(function (m) { return it.answers[m].correct; }).length;
+      var det = el('<details class="item"><summary><span class="iid">' + it.id + '</span><span class="iq">' + esc(it.question) + '<br><span class="sub">' + TRACK_NAME[it.track] + (it.subtype ? " · " + esc(String(it.subtype).replace(/_/g, " ")) : "") + '</span></span><span class="score-pill">' + n + '/5 right</span></summary><div class="item-body"></div></details>');
+      det.addEventListener("toggle", function () {
+        if (!det.open || det.dataset.filled) return;
+        det.dataset.filled = "1";
+        var body = det.querySelector(".item-body"), h = "";
+        if (it.choices) h += '<div class="choices">' + Object.keys(it.choices).map(function (k) { return '<div class="' + (k === it.answer ? "ok" : "") + '"><span>' + k + ')</span><span>' + esc(it.choices[k]) + '</span></div>'; }).join("") + '</div>';
+        h += '<dl class="kv"><dt>Accepted answer</dt><dd class="mono">' + esc(goldText(it)) + '</dd>';
+        if (it.context_kind) h += '<dt>Context given</dt><dd>Lab setup + ' + CTX[it.context_kind] + '</dd>';
+        h += '<dt>Source</dt><dd>' + esc(it.source) + '</dd>';
+        if (it.working) h += '<dt>Working</dt><dd class="mono">' + esc(it.working) + '</dd>';
+        if (it.rationale) h += '<dt>Why</dt><dd>' + esc(it.rationale) + '</dd>';
+        if (it.note) h += '<dt>Note</dt><dd>' + esc(it.note) + '</dd>';
+        h += '</dl>';
+        if (it.evidence) h += '<blockquote>“' + esc(it.evidence) + '”</blockquote>';
+        h += '<table class="answers"><tbody>' + MODEL_ORDER.map(function (m) {
+          var a = it.answers[m];
+          var shown = a.cut_off ? "no answer within 32,768 tokens" : (a.parsed == null || a.parsed === "" ? "no ANSWER line" : a.parsed);
+          return '<tr><td><span class="dot" style="background:' + color(m) + '"></span>' + esc(LABEL[m]) + '</td><td class="res"><span class="mark ' + (a.correct ? "y" : a.cut_off ? "c" : "n") + '">' + (a.correct ? "✓" : a.cut_off ? "–" : "✗") + '</span></td><td class="mono">' + esc(shown) + '</td></tr>';
+        }).join("") + '</tbody></table>';
+        body.innerHTML = h;
+      });
+      list.appendChild(det);
+    });
+    moreBtn.hidden = all.length <= state.shown;
+    moreBtn.textContent = "Show more (" + (all.length - state.shown) + " left)";
+  }
+  drawItems();
+
+  /* ---------- scorer ---------- */
+  var sc = el('<section id="score"><div class="sec-head"><h2>Score your own model</h2><p>Run the 76 prompts on any model and load the replies here. Scoring runs in your browser with the same rules as <code>src/score.py</code>; nothing is uploaded.</p></div>' +
+    '<div class="scorer"><div class="panel"><h3 style="font-size:var(--step-0)">Replies file</h3><p style="color:var(--muted);font-size:var(--step--1)">One JSON object per line with the item <code>id</code> and the model\'s full <code>response</code>; the reply must end with a line <code>ANSWER: …</code>. Files written by <code>src/run_eval.py</code> work as they are.</p>' +
+    '<pre>{"id": "B03", "response": "pitch = 0.0254 mm …\\nANSWER: 80"}\n{"id": "D01", "response": "…\\nANSWER: CANNOT DETERMINE"}</pre>' +
+    '<div class="drop" id="drop">Drop a .jsonl file here, or choose one<input type="file" id="file" accept=".jsonl,.json,.txt"></div>' +
+    '<label style="display:grid;gap:.35rem;font-size:var(--step--1);color:var(--muted)">Or score one of the five evaluated models (from their parsed answers)<select id="sample">' +
+    MODEL_ORDER.map(function (m) { return '<option value="' + m + '">' + esc(LABEL[m]) + '</option>'; }).join("") + '</select></label><p class="err" id="scerr" hidden></p></div>' +
+    '<div class="panel" id="result"></div></div></section>');
+  app.appendChild(sc);
+  var resEl = sc.querySelector("#result"), errEl = sc.querySelector("#scerr");
+  function showResult(name, recs, isExample) {
+    var res = LIGScore.score(D.items, recs), s = res.summary;
+    var line = function (k, n, v) { return '<tr><td>' + k + '</td><td>' + n + '</td><td>' + v + '</td></tr>'; };
+    resEl.innerHTML = '<div class="res-head"><h3 style="font-size:var(--step-1)">' + esc(name) + '</h3><span class="res-tag">' + (isExample ? "example · " : "") + s.matched + ' of 76 items found</span></div>' +
+      '<div style="font:750 var(--step-3)/1 var(--f-display);font-stretch:80%" class="num">' + pct(s.overall) + ' %</div>' +
+      '<table class="res-tbl"><thead><tr><th>Track</th><th>Items</th><th>Score</th></tr></thead><tbody>' +
+      line("A · Domain knowledge", 18, pct(s.A) + " %") + line("B · Process calculations", 19, pct(s.B) + " %") + line("C · Data analysis", 16, pct(s.C_analysis) + " %") +
+      line("C · Prediction within 2×", 10, pct(s.C_pred) + " %") + line("C · Typical prediction error", "–", factor(s.C_pred_median_log10_err)) +
+      line("D · Restraint (balanced)", 13, pct(s.D) + " %") + '</tbody></table>' +
+      '<p class="note" style="margin-top:0">' + s.missing + ' missing · ' + s.unparsed + ' without a readable answer · ' + s.cut_off + ' cut off at the token limit. Median-of-other-samples baseline on prediction: ' + pct(gm["C_prediction_within_2x_%"]) + ' %, ' + factor(gm.C_prediction_median_abs_log10_err) + '.</p>';
+  }
+  function sampleRecords(m) {
+    return D.items.map(function (it) {
+      var a = it.answers[m];
+      return a.cut_off ? { id: it.id, response: "(reply cut off)", finish_reason: "length" } : { id: it.id, response: a.parsed == null ? "" : "ANSWER: " + a.parsed, finish_reason: "stop" };
+    });
+  }
+  var sel = sc.querySelector("#sample");
+  sel.addEventListener("change", function () { errEl.hidden = true; showResult(LABEL[sel.value], sampleRecords(sel.value), true); });
+  function readFile(f) {
+    errEl.hidden = true;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var recs = [], bad = 0;
+      String(rd.result).split(/\r?\n/).forEach(function (l) { if (!l.trim()) return; try { recs.push(JSON.parse(l)); } catch (e) { bad++; } });
+      var known = recs.filter(function (r) { return r && D.items.some(function (it) { return it.id === r.id; }); }).length;
+      if (!known) { errEl.textContent = "No lines with a LIG-Bench item id (A01 … D13) were found in " + f.name + ". Check that each line is a JSON object with \"id\" and \"response\"."; errEl.hidden = false; return; }
+      showResult(f.name, recs, false);
+      if (bad) { errEl.textContent = bad + " line(s) were not valid JSON and were skipped."; errEl.hidden = false; }
+    };
+    rd.onerror = function () { errEl.textContent = "The file could not be read. Try choosing it again."; errEl.hidden = false; };
+    rd.readAsText(f);
+  }
+  sc.querySelector("#file").addEventListener("change", function (e) { if (e.target.files[0]) readFile(e.target.files[0]); });
+  var drop = sc.querySelector("#drop");
+  ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function (e) { if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+  sel.value = "gemma-4-31b";
+  showResult(LABEL["gemma-4-31b"], sampleRecords("gemma-4-31b"), true);
+
+  /* ---------- method ---------- */
+  app.appendChild(el('<section id="method"><div class="sec-head"><h2>How it was built</h2></div><div class="method">' +
+    '<div class="panel"><h3>Four tracks</h3><ul>' +
+    '<li><strong>A · 18 MCQ</strong> on LIG mechanisms, Raman, laser parameters. Each answer is tied to a verbatim quote from one of five peer-reviewed papers, checked by script.</li>' +
+    '<li><strong>B · 19 calculations</strong>: energy density, fluence, overlap, sheet resistance (2-probe, TLM, 4-point), gauge factor, cantilever strain.</li>' +
+    '<li><strong>C · 26 on our own data</strong>: analysis of two measurement tables, and 10 held-out resistance predictions.</li>' +
+    '<li><strong>D · 13 restraint items</strong>: 8 cannot be answered from the data, 5 look alike but can.</li></ul></div>' +
+    '<div class="panel"><h3>The lab data</h3><ul>' +
+    '<li>LIG strips on polyimide tape over paper, written with a <strong>130 W glass-tube CO<sub>2</sub> laser</strong> (SEC ATİK 1410).</li>' +
+    '<li><strong>Batch 1:</strong> 16 samples, 8–12 % power × 100–400 mm/s. <strong>Batch 3:</strong> 10 samples, 9.0–10.0 % in 0.1 % steps at 200 mm/s.</li>' +
+    '<li>Two-wire resistance (Keysight 34450A) and cantilever bending tests: 5 × 1 mm steps, 3 runs per sample.</li>' +
+    '<li>Previously unpublished, so no model saw these numbers in training.</li></ul></div>' +
+    '<div class="panel"><h3>Protocol</h3><ul>' +
+    '<li>Five open-weight models on <strong>EVREN</strong>\'s OpenAI-compatible API, temperature 0, one shared system prompt.</li>' +
+    '<li>Replies must end with <code>ANSWER: …</code>; numeric answers within ±2 % (C07: ±0.03); predictions within 2×.</li>' +
+    '<li>16,384-token budget; replies that ran out were asked once more at 32,768; still cut off counts as wrong.</li>' +
+    '<li>Baselines for prediction use exactly the rows the model saw.</li></ul></div>' +
+    '</div></section>'));
+}
+})();
+</script>

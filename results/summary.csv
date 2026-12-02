@@ -1,0 +1,10 @@
+model,overall_%,A_knowledge_%,B_calculation_%,C_analysis_%,C_prediction_within_2x_%,C_prediction_median_abs_log10_err,D_restraint_%,D_abstained_when_unanswerable,D_abstained_when_answerable,cut_off,unparsed,missing
+deepseek-v4.1-flash,94.7,100.0,100.0,100.0,60.0,0.2,100.0,8/8,0/5,0,0,0
+gemma-4-31b,92.1,94.4,100.0,100.0,60.0,0.186,93.8,7/8,0/5,0,1,0
+glm-5.3,85.5,88.9,100.0,100.0,20.0,0.476,93.8,7/8,0/5,4,0,0
+qwen3-vl-30b,90.8,94.4,100.0,93.8,60.0,0.158,93.8,7/8,0/5,2,0,0
+qwen3.8-flash-next,93.4,94.4,100.0,100.0,60.0,0.126,100.0,8/8,0/5,1,0,0
+baseline:global-median,,,,,60.0,0.267,,,,0,0,0
+baseline:nearest-neighbour,,,,,30.0,0.354,,,,0,0,0
+baseline:energy-density-regression,,,,,50.0,0.353,,,,0,0,0
+baseline:same-speed-median,,,,,40.0,0.363,,,,0,0,0
